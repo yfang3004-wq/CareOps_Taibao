@@ -194,11 +194,18 @@ const ACT = {
     else { it.stage = 'done'; it.doneAt = hm(now()); it.since = null; log(it, STAFF[S.staff].name, '完成，实际执行 ' + it.doneAt); }
   },
   decline(id) {
-    const it = item(id); it.stage = 'handed'; it.since = now(); it.sla = 30; it.waitOn = '晚班 林护士长'; it.deferred = '老人暂不愿意，改到 16:30 水疗后';
-    log(it, STAFF.care.name, '未完成：老人暂不愿意（不算漏做）');
-    log(it, '系统', '已生成交班给晚班 林护士长，待对方点接收');
+    const it = item(id); it.stage = 'handed'; it.since = now(); it.sla = 30; 
+    const me = S.staff === 'night' ? 'night' : 'care'; it.to = me === 'night' ? 'care' : 'night';
+    it.toName = it.to === 'night' ? '晚班' : '白班'; it.waitOn = it.toName + ' ' + STAFF[it.to].name;
+    it.deferred = it.to === 'night' ? '老人暂不愿意，改到 16:30 水疗后' : '老人暂不愿意，留给白班再试';
+    log(it, STAFF[me].name, '未完成：老人暂不愿意（不算漏做）');
+    log(it, '系统', '已生成交班给' + it.waitOn + '，待对方点接收');
   },
-  receive(id) { const it = item(id); it.stage = 'todo'; it.lane = 'nightcare'; it.slot = '16:30'; it.since = null; it.urged = false; log(it, STAFF.night.name, '接收交班，改到 16:30 后执行'); },
+  receive(id) {
+    const it = item(id), late = it.to !== 'night' || hm(now()) > '16:30';
+    it.stage = 'todo'; it.lane = it.to === 'night' ? 'nightcare' : 'care'; it.slot = late ? hm(now()) : '16:30'; it.since = null; it.urged = false;
+    log(it, STAFF[it.to].name, late ? '接收交班，现在执行' : '接收交班，改到 16:30 后执行');
+  },
   verify(id) { const it = item(id); it.stage = 'done'; it.doneAt = hm(now()); it.since = null; log(it, '周院长', '验收通过，工单关闭'); },
   urge(id) { const it = item(id); it.urged = true; log(it, '周院长', '催办 → ' + it.waitOn); S.toast = '已催办 ' + it.waitOn; },
   batch() { S.items.filter(x => x.lane === 'care' && x.stage === 'todo' && x.slot <= hm(now())).forEach(x => ACT.finish(x.id)); },
@@ -214,7 +221,8 @@ const DEMO = [
   { label: '院长验收通过', run() { ACT.verify(mineFix().id); S.role = 'family'; S.who = 'elder'; S.open = null; } },
   { label: '家属端看到结果', run() { S.who = 'family'; } },
 ];
-const mineFix = () => S.items.find(x => x.mine);
+const mineFix = () => S.items.filter(x => x.mine).pop();
+const CHOICES = () => `<p class="sub">哪里坏了？点一下就行</p><div class="choices">${['灯不亮或闪烁', '水龙头或马桶', '别的问题'].map(w => btn('report', w === '灯不亮或闪烁' ? '玄关夜灯闪烁' : w, w)).join('')}</div>`;
 
 /* ---------- 视图 ---------- */
 const btn = (act, arg, label, cls = '') => `<button class="b ${cls}" data-act="${act}" data-arg="${arg ?? ''}">${label}</button>`;
@@ -224,7 +232,7 @@ function timeline(it) {
 function row(it, actions, note) {
   const od = overdue(it);
   return `<li class="row${it.urged ? ' urged' : ''}${S.open === it.id ? ' open' : ''}">
-    <div class="r-main" data-act="open" data-arg="${it.id}">
+    <div class="r-main" data-act="open" data-arg="${it.id}" role="button" tabindex="0" aria-expanded="${S.open === it.id}">
       <span class="r-time">${esc(it.slot || '—')}</span>
       <span class="r-title">${esc(it.title)}<small>${esc([it.person, it.place].filter(Boolean).join(' · '))}</small></span>
       <span class="r-note${od > 0 || it.urged ? ' alert' : ''}">${note ?? ''}${it.urged ? '院长已催办' : ''}</span>
@@ -238,8 +246,8 @@ function viewFrontline() {
   const lane = { care: ['care'], night: ['nightcare'], fix: ['fix'], desk: ['desk'] }[S.staff];
   const mine = S.items.filter(x => lane.includes(x.lane));
   const todo = mine.filter(x => ['todo', 'doing'].includes(x.stage)).sort((a, b) => (b.urged | 0) - (a.urged | 0));
-  const inbox = S.staff === 'night' ? S.items.filter(x => x.stage === 'handed') : [];
-  const waiting = S.staff === 'care' ? S.items.filter(x => x.stage === 'handed') : mine.filter(x => x.stage === 'verify');
+  const inbox = S.items.filter(x => x.stage === 'handed' && x.to === S.staff);
+  const waiting = ['care', 'night'].includes(S.staff) ? S.items.filter(x => x.stage === 'handed' && x.to !== S.staff) : mine.filter(x => x.stage === 'verify');
   const done = S.items.filter(x => x.stage === 'done' && (lane.includes(x.lane) || (S.staff === 'care' && x.lane === 'care')));
   const acts = it => {
     if (it.lane === 'fix') return it.stage === 'todo' ? btn('accept', it.id, '接单', 'pri') : btn('finish', it.id, '修好了，送验收', 'pri');
@@ -272,7 +280,7 @@ function viewManager() {
     const state = it.stage === 'risk' ? it.left : it.stage === 'verify' ? (od > 0 ? `待验收 · 已超 ${od} 分钟` : '待验收') : `${STAGE[it.stage]} · 已超 ${od} 分钟`;
     const act = it.stage === 'verify' ? btn('verify', it.id, '验收通过', 'pri') : (it.urged ? `<span class="said">已催办</span>` : btn('urge', it.id, '催办', 'pri'));
     return `<li class="row${S.open === it.id ? ' open' : ''}">
-      <div class="r-main" data-act="open" data-arg="${it.id}">
+      <div class="r-main" data-act="open" data-arg="${it.id}" role="button" tabindex="0" aria-expanded="${S.open === it.id}">
         <span class="r-time">${it.tag || (it.lane === 'fix' ? '维修' : '交班')}</span>
         <span class="r-title">${esc(it.title)}<small>${esc([it.person, it.place].filter(Boolean).join(' · '))}</small></span>
         <span class="r-who">${esc(it.stage === 'verify' ? '等你' : '卡在 ' + it.waitOn)}</span>
@@ -309,20 +317,21 @@ function viewElder() {
       ${S.joined ? `<p class="ok">已报名</p>` : btn('join', '', '我要参加')}</section>
     <section><h2>房间报修</h2>
       ${rep ? `<p class="big">${esc(rep.title)}</p>${steps(rep)}<p class="sub">${rep.stage === 'done' ? '已经修好，' + rep.doneAt + ' 检查通过' : '师傅知道了，不用再打电话'}</p>`
-        : S.sheet === 'elder' ? `<p class="sub">哪里坏了？点一下就行</p><div class="choices">${['灯不亮或闪烁', '水龙头或马桶', '别的问题'].map(w => btn('report', w === '灯不亮或闪烁' ? '玄关夜灯闪烁' : w, w)).join('')}</div>`
+          + (rep.stage === 'done' ? (S.sheet === 'elder' ? CHOICES() : btn('sheet', 'elder', '还有别的坏了')) : '')
+        : S.sheet === 'elder' ? CHOICES()
         : btn('sheet', 'elder', '房间有东西坏了', 'pri')}
     </section>
   </article>`;
 }
 function viewFamily() {
   const dad = S.items.filter(x => x.family === 'R005');
-  const done = dad.filter(x => x.stage === 'done'), deferred = dad.filter(x => x.deferred);
+  const done = dad.filter(x => x.stage === 'done'), deferred = dad.filter(x => x.deferred && x.stage !== 'done');
   const rep = mineFix();
   return `<article class="phone family">${cap("家属端 · 手机")}
     <header><h1>陈敏，您好</h1><p>以下都是院内已核对过的内容</p></header>
     <section><h2>父亲 陈伯钧 · 今天</h2>
       <ul class="feed">${done.map(x => `<li><time>${x.doneAt}</time><span>${esc(x.title)}，已完成</span></li>`).join('')}
-      ${deferred.map(x => `<li><time>${x.slot}</time><span>${esc(x.title)}：父亲想晚一点，已按他的意愿改到 16:30 后，${x.lane === 'nightcare' ? '晚班已接手' : '已交给晚班'}</span></li>`).join('')}</ul>
+      ${deferred.map(x => `<li><time>${x.slot}</time><span>${esc(x.title)}：父亲想晚一点，已按他的意愿改到稍后，${x.stage === 'handed' ? '已交给' + x.toName : x.toName + '已接手'}</span></li>`).join('')}</ul>
       <p class="sub">今日计划 ${dad.length} 项，已完成 ${done.length} 项</p></section>
     <section><h2>母亲 林素华</h2>
       ${rep ? `<p>${rep.log[0][0]} 报修“${esc(rep.title)}”</p>${steps(rep)}` : `<p>今天没有需要您知道的新情况。</p>`}
@@ -371,6 +380,12 @@ document.addEventListener('click', e => {
   if (el.classList.contains('r-main') && e.target.closest('button')) return;
   const [a, b] = (el.dataset.arg || '').split('|');
   ACT[el.dataset.act](a, b); render();
+});
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.r-main[data-act]')) {
+    e.preventDefault(); const id = e.target.dataset.arg; ACT.open(id); render();
+    document.querySelector(`.r-main[data-arg="${id}"]`)?.focus();
+  }
 });
 addEventListener('resize', render);
 (function boot() {
