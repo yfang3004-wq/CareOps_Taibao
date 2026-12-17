@@ -83,7 +83,7 @@ async function load() {
     if (S.view === 'manager' && role === 'admin') jobs.push(soft(api('/director/overview')).then(x => { d.overview = x; }));
   }
   await Promise.all(jobs);
-  S.d = d; S.rev = S.seen;
+  S.d = d; S.rev = S.seen; S.day = now().slice(0, 10);
 }
 async function refresh() { await load(); render(); }
 
@@ -113,7 +113,7 @@ async function flowCmd(flow, type, data) {
   return (await api('/workflows/' + encodeURIComponent(flow.id))).item;
 }
 async function elderAction(action, values) {
-  const r = await api('/portal/elder/action', 'POST', { request_id: rid(), expected_workspace_revision: S.rev, resident_id: S.resident, action, values });
+  const r = await api('/portal/elder/action', 'POST', { request_id: rid(), expected_workspace_revision: S.rev, resident_id: S.d.elder.resident.id, action, values });
   S.rev = r.revision; return r;
 }
 const flowById = id => (S.d.flows || []).find(f => f.id === id);
@@ -168,7 +168,8 @@ const ACT = {
     let f = flowById(id); const m = maintUser(), t = taskOf(f), s = f.subject || {};
     await act(async () => {
       if (f.resident_id && f.repair_access?.user_id !== m.id) {
-        const fault = String(s.description || f.title).replace(/^长者微端发起居室检修：/, '').slice(0, 500) || '居室设施报修';
+        const said = String(s.description || f.title).replace(/^长者微端发起居室检修：/, '').trim();
+        const fault = FAULTS.includes(said) ? said : '居室设施报修，具体情况请向生活管家确认';
         f = await flowCmd(f, 'share_repair', { recipient_user_id: m.id, location: s.location || '居室', equipment: '居室设施', fault, access_window: '入室前先敲门并征得长者同意', contact_role: '生活管家', reason: '报修派给维修' });
       }
       await flowCmd(f, 'assign_task', { task_id: t.task_id, owner_user_id: m.id, reason: '报修派给维修' });
@@ -306,7 +307,7 @@ function flowRow(f, manager) {
   else if (mine && a.includes('submit_task')) actions = btn('修好了，送验收', 'form', id + '|fix', 'b primary');
   else if (a.includes('review_task')) actions = btn('核对无误', 'check', id, 'b primary') + btn('退回重修', 'reject', id, 't');
   else if (f.can_review) actions = btn('验收通过', 'accept', id, 'b primary');
-  else if (a.includes('submit_workflow') && isBoss()) actions = btn('送最终验收', 'submitFlow', id, 'b primary');
+  else if (a.includes('submit_workflow') && (isBoss() || mine)) actions = btn('送最终验收', 'submitFlow', id, 'b primary');
   else {
     cls = f.status === 'closed' ? 'done' : 'wait';
     state = f.status === 'closed' ? '已验收' : f.status === 'pending_review' ? '等另一人最终验收，本人不可自验' : stage === 'inspect' ? '等待现场核对' : stage === 'doing' ? `${nameOf(t.owner)}在修` : `等${nameOf(t.owner) || '维修'}接单`;
@@ -407,8 +408,9 @@ function homeView() {
   const meals = String(e.menu?.content || '').split('\n').map(l => l.match(/^【(早餐|午餐|晚餐)】(.+)$/)).filter(Boolean);
   const acts = e.activities.filter(a => a.scheduled_at.slice(0, 10) >= today && ['planned', 'running'].includes(a.status)).sort((a, b) => a.scheduled_at < b.scheduled_at ? -1 : 1).slice(0, 2);
   const reqs = e.concierge_requests.filter(c => c.repair);
-  const shown = reqs.filter(c => c.repair.stage_key !== 'done' || c.date === today), live = shown.filter(c => c.repair.stage_key !== 'done');
-  const labels = ['已告诉管家', '师傅在修', '检查中', '修好了'];
+  const closedToday = new Set((d.familyRepairs || []).filter(r => String(r.closed_at).slice(0, 10) === today).map(r => r.id));
+  const shown = reqs.filter(c => c.repair.stage_key !== 'done' || c.date === today || closedToday.has(c.id)), live = shown.filter(c => c.repair.stage_key !== 'done');
+  const labels = ['已告诉管家', '师傅在办', '检查中', '办好了'];
   const steps = c => `<ol class="steps" aria-label="报修进度">${labels.map((l, i) => `<li class="${i < c.repair.step_index ? 'on' : ''} ${i === c.repair.step_index - 1 ? 'now' : ''}">${l}</li>`).join('')}</ol>`;
   const asking = S.form?.kind === 'fault';
   const elder = `<section class="col elder" aria-label="长者视角"><header><p class="tag">长者手机</p><p class="date">${dateLine()}</p><h1>${esc(e.resident.label)}，${partOfDay()}</h1></header>
@@ -423,9 +425,9 @@ function homeView() {
   const family = `<section class="col family" aria-label="家属视角"><header><p class="tag">家属手机 · ${esc(e.resident.guardian_name || '家属')}</p><h1>${esc(e.resident.label)}今天</h1></header>
    <h2>今日照护 · 已完成 ${cd.completed_count} / ${cd.planned_total}</h2>
    ${cd.completed_items.map(i => `<div class="item"><time>${hm(i.performed_at) || i.slot}</time><div><strong>${esc(i.title)}</strong><p class="ok">已完成</p></div></div>`).join('')}
-   ${cd.deferred_items.map(i => `<div class="item" data-deferred><time>${i.slot}</time><div><strong>${esc(i.title)}</strong><p>老人当时不太想做，已改期跟进，不会强行催促</p></div></div>`).join('')}
+   ${cd.deferred_items.map(i => `<div class="item" data-deferred><time>${i.slot}</time><div><strong>${esc(i.title)}</strong><p>${i.reason === '老人拒绝' ? '老人当时不太想做，已改期跟进，不会强行催促' : '当时未能完成，护理团队已记录并跟进'}</p></div></div>`).join('')}
    ${!cd.completed_items.length && !cd.deferred_items.length ? '<p class="note">今天的照护还没有开始记录。</p>' : ''}
-   ${repairs.length ? `<h2>居室报修</h2>${repairs.map(r => `<div class="item" data-family-repair="${r.stage_key}"><time>${r.date.slice(5)}</time><div><strong>${r.label}</strong><p class="${r.stage_key === 'done' ? 'ok' : ''}">${r.stage_key === 'done' ? '已修好，并由另一位工作人员验收' : ['已登记，等待安排', '师傅正在处理', '已修好，正在验收'][r.step_index - 1]}</p></div></div>`).join('')}` : ''}
+   ${repairs.length ? `<h2>居室报修</h2>${repairs.map(r => `<div class="item" data-family-repair="${r.stage_key}"><time>${r.date.slice(5)}</time><div><strong>${r.label}</strong><p class="${r.stage_key === 'done' ? 'ok' : ''}">${r.stage_key === 'done' ? '已办结，并经另一位工作人员确认' : ['已登记，等待安排', '师傅正在处理', '已处理，正在验收'][r.step_index - 1]}</p></div></div>`).join('')}` : ''}
    ${f.closed_receipts.length ? `<h2>护士站回执</h2>${f.closed_receipts.slice(0, 2).map(r => `<div class="item"><time>${r.handled_at.slice(5, 10)}</time><div><strong>${esc(r.type)}</strong><p>${esc(r.summary)}</p></div></div>`).join('')}` : ''}
    ${f.verified_activities.length ? `<h2>参加过的活动</h2>${f.verified_activities.slice(0, 2).map(a => `<div class="item"><time>${a.scheduled_at.slice(5, 10)}</time><div><strong>${esc(a.title)}</strong><p>已现场签到</p></div></div>`).join('')}` : ''}
    <h2>${+b.period.slice(5)} 月费用（只含财务已核对的款项）</h2><dl class="bill"><div><dt>应付</dt><dd>${esc(b.due)}</dd></div><div><dt>已核对到账</dt><dd>${esc(b.confirmed_paid)}</dd></div><div><dt>待付</dt><dd>${esc(b.outstanding)}</dd></div></dl>
@@ -437,7 +439,9 @@ function homeView() {
 function render() {
   if (!S.me) return;
   const keep = {}; let focus = '';
-  for (const el of document.querySelectorAll('#f-text,#f-type')) keep[el.id] = el.value;
+  const formKey = S.form ? `${S.form.id}|${S.form.kind}` : '';
+  if (formKey === render.formKey) for (const el of document.querySelectorAll('#f-text,#f-type')) keep[el.id] = el.value;
+  render.formKey = formKey;
   if (document.activeElement?.id) focus = document.activeElement.id;
   const body = S.view === 'manager' ? managerView() : S.view === 'home' ? homeView() : frontView();
   $('app').innerHTML = `${topBar()}<main class="page" data-view="${S.view}" data-rev="${S.rev}" data-user="${esc(S.me.username)}" data-rev="${S.rev}">${body}</main>${drawerHtml()}`;
@@ -458,7 +462,7 @@ document.addEventListener('click', e => {
   ACT[a]?.(arg);
 });
 document.addEventListener('change', e => {
-  if (e.target.id === 'res') { S.resident = e.target.value; localStorage.setItem('line.resident', S.resident); S.form = null; refresh(); }
+  if (e.target.id === 'res') { S.resident = e.target.value; localStorage.setItem('line.resident', S.resident); S.form = null; S.d.elder = null; render(); refresh(); }
 });
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'login') return;
@@ -476,7 +480,7 @@ setInterval(async () => {
   if (!S.me || S.busy || document.hidden) return;
   try {
     const epoch = S.epoch, r = await api('/line/urges');
-    if (epoch === S.epoch && !S.busy && r.revision !== S.rev) await refresh();
+    if (epoch === S.epoch && !S.busy && (r.revision !== S.rev || S.day !== now().slice(0, 10))) await refresh();
     else if (S.view !== 'home' && !S.form) render();
   } catch (e) { if (e.status === 401) boot(); }
 }, POLL_MS);

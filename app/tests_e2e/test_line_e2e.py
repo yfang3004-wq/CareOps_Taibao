@@ -78,11 +78,11 @@ def test_elder_repair_to_family_chain(site, browser):
     # 6 长者端显示修好了；家属端只看到脱敏进度，没有报修原文和人员姓名
     view(page, "长者 · 家属")
     page.select_option("#res", "R001")
-    page.locator(".elder .item", has_text=FAULT).locator(".steps li.now", has_text="修好了").wait_for()
+    page.locator(".elder .item", has_text=FAULT).locator(".steps li.now", has_text="办好了").wait_for()
     done = page.locator('.family [data-family-repair="done"]')
     done.first.wait_for()
     family = page.locator(".family").inner_text()
-    assert "已修好" in family and FAULT not in family and "李建国" not in family
+    assert "已办结" in family and FAULT not in family and "李建国" not in family
     rows = api.get("/api/line/family-repairs?resident_id=R001")["items"]
     assert rows and all(set(r) == {"id", "date", "label", "closed_at", "stage_key", "stage_label", "step_index"} for r in rows)
 
