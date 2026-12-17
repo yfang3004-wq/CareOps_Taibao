@@ -34,24 +34,39 @@ def urge_rows(payload: dict) -> list[dict]:
     return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
 
 
+def nursing_targets(user: dict, payload: dict, today: str) -> dict:
+    """护理类催办目标 → 所属长者，仅保留本人单元范围内的长者（与护理工作台同口径）。"""
+    state = seed(payload)
+    n = nursing_state(state)
+    visible = policy.visible_residents(user, payload)
+    found = {("handover", h.get("handover_id")): h.get("resident_id") for h in payload.get("tables", {}).get("handovers", []) if h.get("facility_id") == user["facility_id"]}
+    found.update({("observation", o["id"]): o.get("resident_id") for o in n["observations"]})
+    found.update({("nursing_task", t["id"]): t.get("resident_id") for t in planned_tasks(payload, state, n, user["facility_id"], today)})
+    return {k: v for k, v in found.items() if v in visible}
+
+
 def target_exists(user: dict, payload: dict, target_type: str, target_id: str, today: str) -> bool:
     if target_type == "flow":
         policy.get_flow(user, payload, target_id)
         return True
-    state = seed(payload)
-    n = nursing_state(state)
-    if target_type == "handover":
-        return any(h.get("handover_id") == target_id and h.get("facility_id") == user["facility_id"] for h in payload.get("tables", {}).get("handovers", []))
-    if target_type == "observation":
-        return any(o["id"] == target_id for o in n["observations"])
-    return any(t["id"] == target_id for t in planned_tasks(payload, state, n, user["facility_id"], today))
+    return (target_type, target_id) in nursing_targets(user, payload, today)
 
 
-def urge_visible(user: dict, payload: dict, row: dict) -> bool:
-    if row.get("target_type") == "flow":
-        flow = next((i for i in payload["flow"]["instances"] if i["id"] == row.get("target_id")), None)
-        return bool(flow) and policy.flow_visible(user, payload, flow)
-    return user["role"] in REVIEWERS | {"caregiver"}
+def visible_urges(user: dict, payload: dict, today: str) -> list[dict]:
+    rows, out, targets = urge_rows(payload), [], None
+    for row in rows:
+        if row.get("target_type") == "flow":
+            flow = next((i for i in payload["flow"]["instances"] if i["id"] == row.get("target_id")), None)
+            ok = bool(flow) and policy.flow_visible(user, payload, flow)
+        elif user["role"] in REVIEWERS | {"caregiver"}:
+            if targets is None:
+                targets = nursing_targets(user, payload, today)
+            ok = (row.get("target_type"), row.get("target_id")) in targets
+        else:
+            ok = False
+        if ok:
+            out.append(row)
+    return out
 
 
 class UrgeBody(BaseModel):
@@ -115,7 +130,9 @@ def install(app, db, get_ws, touch):
         with db.read() as c:
             u, _ = authenticate(c, request)
             w = get_ws(c, u)
-            return {"revision": w["revision"], "items": [r for r in urge_rows(w["payload"]) if urge_visible(u, w["payload"], r)]}
+            f = c.execute(select(facilities).where(facilities.c.id == u["facility_id"])).mappings().one()
+            today = datetime.now(ZoneInfo(f["timezone"])).date().isoformat()
+            return {"revision": w["revision"], "items": visible_urges(u, w["payload"], today)}
 
     @app.get("/api/line/family-repairs")
     def family_repairs(request: Request, resident_id: str):
