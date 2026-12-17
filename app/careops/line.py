@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -27,6 +28,16 @@ TARGET_TYPES = {"flow", "nursing_task", "handover", "observation"}
 
 def short_name(display_name: str) -> str:
     return display_name.split("（")[0].split("(")[0].strip() or display_name
+
+
+def baseline_sample(payload: dict, flow: dict) -> bool:
+    """早期通用演示基线残留的样本流程：位置含「示例机构」，或标题以两位数字编号开头。"""
+    if re.match(r"\d{2}\s", str(flow.get("title", ""))):
+        return True
+    key = policy.IDS.get(flow.get("subject_type"))
+    rows = payload.get("tables", {}).get(flow.get("subject_type"), []) if key else []
+    subject = next((r for r in rows if r.get(key) == flow.get("subject_id") and r.get("facility_id") == flow.get("facility_id")), {})
+    return "示例机构" in str(subject.get("location", ""))
 
 
 def urge_rows(payload: dict) -> list[dict]:
@@ -124,6 +135,15 @@ def install(app, db, get_ws, touch):
             log(c, u, "line:urge", body.target_id, body.request_id, summary={"target_type": body.target_type, "workspace_revision": revision, "text": row["text"]})
             touch(c, token)
             return result
+
+    @app.get("/api/line/flows")
+    def flows(request: Request):
+        with db.read() as c:
+            u, _ = authenticate(c, request)
+            w = get_ws(c, u)
+            ws = w["payload"]
+            items = [policy.summary(u, ws, i) for i in ws["flow"]["instances"] if policy.flow_visible(u, ws, i) and not baseline_sample(ws, i)]
+            return {"revision": w["revision"], "items": items}
 
     @app.get("/api/line/urges")
     def urges(request: Request):

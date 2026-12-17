@@ -1,4 +1,5 @@
 """两条真实联动链路 + 路由收纳 + 视觉无重叠。全部通过界面点击驱动真实 FastAPI 后端。"""
+import re
 from helpers import Api, as_user, assert_clean_layout, open_line, receipt, synced, view
 
 FAULT = "灯不亮了"
@@ -182,3 +183,27 @@ def test_urge_is_guarded(site):
     # 催办记录随工作区导出、不破坏旧接口
     assert boss.get("/api/departments")["revision"] == first["revision"]
     assert boss.get("/api/workflows/" + flow["id"])["item"]["status"] == flow["status"]
+
+
+def test_baseline_samples_hidden_and_family_wording(site, browser):
+    # 通用演示基线残留的样本流程不进新版工作线，/legacy 使用的旧接口保持原样
+    api = Api(site, "admin")
+    legacy = api.get("/api/workflows")["items"]
+    line = api.get("/api/line/flows")["items"]
+    assert any(re.match(r"\d{2}\s", i["title"]) for i in legacy)
+    assert not any(re.match(r"\d{2}\s", i["title"]) for i in line)
+    for item in line:
+        assert "示例机构" not in str(api.get("/api/workflows/" + item["id"])["item"].get("subject", {}).get("location", ""))
+    page = open_line(browser, site)
+    for name in ("一线", "管理者"):
+        view(page, name)
+        assert "示例机构" not in page.locator("#app").inner_text()
+        assert not [t for t in page.locator(".r-title").all_inner_texts() if re.search(r"(^|：|· )\d{2}\s", t)]
+
+    # 家属端：金额千分位；当日无计划照护时不显示 0 / 0
+    view(page, "长者 · 家属")
+    page.locator("#res").select_option("R001")
+    page.locator("[data-no-plan]").wait_for()
+    family = page.locator(".family").inner_text()
+    assert "活力自理 · 今日暂无护理计划" in family and "0 / 0" not in family
+    assert "7,800.00" in family and "7800.00" not in family

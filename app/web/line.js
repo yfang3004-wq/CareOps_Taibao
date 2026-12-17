@@ -47,6 +47,7 @@ async function api(path, method = 'GET', body) {
   if (Number.isInteger(data.revision) && method === 'GET') S.seen = Math.max(S.seen || 0, data.revision);
   return data;
 }
+const money = v => { const n = Number(v); return Number.isFinite(n) ? n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : esc(v); };
 const soft = p => p.catch(e => { if (e.status === 401 || e.status === -1) throw e; return null; });
 
 let receiptTimer;
@@ -57,7 +58,7 @@ function receipt(text, bad = false) {
 
 /* ---------- 读取 ---------- */
 async function loadFlows() {
-  const list = await soft(api('/workflows'));
+  const list = await soft(api('/line/flows'));
   if (!list) return [];
   const today = now().slice(0, 10);
   const keep = list.items.filter(i => i.kind === 'maintenance' && (i.status !== 'closed' || String(i.closed_at).slice(0, 10) === today));
@@ -423,15 +424,15 @@ function homeView() {
   const cd = f.care_digest, b = f.billing;
   const repairs = (d.familyRepairs || []).filter(r => r.stage_key !== 'done' || r.date === today || String(r.closed_at).slice(0, 10) === today);
   const family = `<section class="col family" aria-label="家属视角"><header><p class="tag">家属手机 · ${esc(e.resident.guardian_name || '家属')}</p><h1>${esc(e.resident.label)}今天</h1></header>
-   <h2>今日照护 · 已完成 ${cd.completed_count} / ${cd.planned_total}</h2>
+   <h2>${cd.planned_total ? `今日照护 · 已完成 ${cd.completed_count} / ${cd.planned_total}` : '今日照护'}</h2>
    ${cd.completed_items.map(i => `<div class="item"><time>${hm(i.performed_at) || i.slot}</time><div><strong>${esc(i.title)}</strong><p class="ok">已完成</p></div></div>`).join('')}
    ${cd.deferred_items.map(i => `<div class="item" data-deferred><time>${i.slot}</time><div><strong>${esc(i.title)}</strong><p>${i.reason === '老人拒绝' ? '老人当时不太想做，已改期跟进，不会强行催促' : '当时未能完成，护理团队已记录并跟进'}</p></div></div>`).join('')}
-   ${!cd.completed_items.length && !cd.deferred_items.length ? '<p class="note">今天的照护还没有开始记录。</p>' : ''}
+   ${!cd.planned_total && !cd.completed_items.length && !cd.deferred_items.length ? `<p class="note" data-no-plan>${d.residents.find(r => r.id === e.resident.id)?.is_vitality ? '活力自理 · ' : ''}今日暂无护理计划</p>` : !cd.completed_items.length && !cd.deferred_items.length ? '<p class="note">今天的照护还没有开始记录。</p>' : ''}
    ${repairs.length ? `<h2>居室报修</h2>${repairs.map(r => `<div class="item" data-family-repair="${r.stage_key}"><time>${r.date.slice(5)}</time><div><strong>${r.label}</strong><p class="${r.stage_key === 'done' ? 'ok' : ''}">${r.stage_key === 'done' ? '已办结，并经另一位工作人员确认' : ['已登记，等待安排', '师傅正在处理', '已处理，正在验收'][r.step_index - 1]}</p></div></div>`).join('')}` : ''}
    ${f.closed_receipts.length ? `<h2>护士站回执</h2>${f.closed_receipts.slice(0, 2).map(r => `<div class="item"><time>${r.handled_at.slice(5, 10)}</time><div><strong>${esc(r.type)}</strong><p>${esc(r.summary)}</p></div></div>`).join('')}` : ''}
    ${f.verified_activities.length ? `<h2>参加过的活动</h2>${f.verified_activities.slice(0, 2).map(a => `<div class="item"><time>${a.scheduled_at.slice(5, 10)}</time><div><strong>${esc(a.title)}</strong><p>已现场签到</p></div></div>`).join('')}` : ''}
-   <h2>${+b.period.slice(5)} 月费用（只含财务已核对的款项）</h2><dl class="bill"><div><dt>应付</dt><dd>${esc(b.due)}</dd></div><div><dt>已核对到账</dt><dd>${esc(b.confirmed_paid)}</dd></div><div><dt>待付</dt><dd>${esc(b.outstanding)}</dd></div></dl>
-   ${b.unverified_count ? `<p class="note">另有 ${b.unverified_count} 笔您申报的付款（${esc(b.unverified_amount)}）财务正在核对，核对后才计入到账。</p>` : ''}
+   <h2>${+b.period.slice(5)} 月费用（只含财务已核对的款项）</h2><dl class="bill"><div><dt>应付</dt><dd>${money(b.due)}</dd></div><div><dt>已核对到账</dt><dd>${money(b.confirmed_paid)}</dd></div><div><dt>待付</dt><dd>${money(b.outstanding)}</dd></div></dl>
+   ${b.unverified_count ? `<p class="note">另有 ${b.unverified_count} 笔您申报的付款（${money(b.unverified_amount)}）财务正在核对，核对后才计入到账。</p>` : ''}
   </section>`;
   return `<div class="pick"><label for="res">正在预览</label><select id="res">${d.residents.map(r => `<option value="${esc(r.id)}" ${r.id === S.resident ? 'selected' : ''}>${esc(r.label)} · ${esc(r.bed)}</option>`).join('')}</select><span class="seg" role="group" aria-label="切换手机">${btn('长者', 'side', 'elder', '', `aria-pressed="${S.side === 'elder'}"`)}${btn('家属', 'side', 'family', '', `aria-pressed="${S.side === 'family'}"`)}</span></div><div class="duo" data-side="${S.side}">${elder}${family}</div>`;
 }
