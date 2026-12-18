@@ -6,8 +6,9 @@
 """
 from __future__ import annotations
 
-import re
+import json
 from datetime import datetime
+from pathlib import Path
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -30,14 +31,20 @@ def short_name(display_name: str) -> str:
     return display_name.split("（")[0].split("(")[0].strip() or display_name
 
 
-def baseline_sample(payload: dict, flow: dict) -> bool:
-    """早期通用演示基线残留的样本流程：位置含「示例机构」，或标题以两位数字编号开头。"""
-    if re.match(r"\d{2}\s", str(flow.get("title", ""))):
-        return True
-    key = policy.IDS.get(flow.get("subject_type"))
-    rows = payload.get("tables", {}).get(flow.get("subject_type"), []) if key else []
-    subject = next((r for r in rows if r.get(key) == flow.get("subject_id") and r.get("facility_id") == flow.get("facility_id")), {})
-    return "示例机构" in str(subject.get("location", ""))
+def _baseline_flows() -> frozenset:
+    """通用演示基线（fixtures/v03-synthetic-workspace.json）自带的流程：编号、主体编号、发起时间三者同时相符才算。"""
+    try:
+        base = json.loads((Path(__file__).resolve().parents[1] / "fixtures/v03-synthetic-workspace.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return frozenset()
+    return frozenset((i.get("id"), i.get("subject_id"), i.get("started_at")) for i in base.get("flow", {}).get("instances", []))
+
+
+BASELINE_FLOWS = _baseline_flows()
+
+
+def baseline_sample(flow: dict) -> bool:
+    return (flow.get("id"), flow.get("subject_id"), flow.get("started_at")) in BASELINE_FLOWS
 
 
 def urge_rows(payload: dict) -> list[dict]:
@@ -142,7 +149,7 @@ def install(app, db, get_ws, touch):
             u, _ = authenticate(c, request)
             w = get_ws(c, u)
             ws = w["payload"]
-            items = [policy.summary(u, ws, i) for i in ws["flow"]["instances"] if policy.flow_visible(u, ws, i) and not baseline_sample(ws, i)]
+            items = [policy.summary(u, ws, i) for i in ws["flow"]["instances"] if policy.flow_visible(u, ws, i) and not baseline_sample(i)]
             return {"revision": w["revision"], "items": items}
 
     @app.get("/api/line/urges")

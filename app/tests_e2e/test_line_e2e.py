@@ -1,6 +1,6 @@
 """两条真实联动链路 + 路由收纳 + 视觉无重叠。全部通过界面点击驱动真实 FastAPI 后端。"""
 import re
-from helpers import Api, as_user, assert_clean_layout, open_line, receipt, synced, view
+from helpers import Api, request_id, as_user, assert_clean_layout, open_line, receipt, synced, view
 
 FAULT = "灯不亮了"
 
@@ -170,7 +170,6 @@ def test_routes_legacy_and_layout(site, browser):
 def test_urge_is_guarded(site):
     boss, nurse = Api(site, "admin"), Api(site, "caregiver")
     flow = next(f for f in boss.get("/api/workflows")["items"] if f["kind"] == "maintenance" and f["status"] != "closed")
-    from helpers import request_id
     body = {"request_id": request_id(), "expected_workspace_revision": boss.revision(), "target_type": "flow", "target_id": flow["id"]}
     assert nurse.post("/api/line/urge", body)["_status"] == 403                      # 一线不能催办
     assert boss.post("/api/line/urge", {**body, "expected_workspace_revision": body["expected_workspace_revision"] + 5})["_status"] == 409   # 乐观锁
@@ -192,13 +191,15 @@ def test_baseline_samples_hidden_and_family_wording(site, browser):
     line = api.get("/api/line/flows")["items"]
     assert any(re.match(r"\d{2}\s", i["title"]) for i in legacy)
     assert not any(re.match(r"\d{2}\s", i["title"]) for i in line)
-    for item in line:
-        assert "示例机构" not in str(api.get("/api/workflows/" + item["id"])["item"].get("subject", {}).get("location", ""))
+    assert {i["id"] for i in legacy} - {i["id"] for i in line} == {f"WF-{n:05d}" for n in range(1, 12)}
+    # 只按种子基线流程本身过滤：真实报修即使标题以两位数字开头也照常出现
+    made = api.post("/api/commands", {"type": "start", "request_id": request_id(), "expected_workspace_revision": api.revision(), "data": {
+        "template_id": "WFT-maintenance", "template_version": "1.0", "title": "12 号门锁卡住", "description": "公共连廊门锁卡住", "location": "示例机构旁连廊", "priority": "普通"}})
+    assert any(i["title"] == "12 号门锁卡住" for i in api.get("/api/line/flows")["items"]), made
     page = open_line(browser, site)
     for name in ("一线", "管理者"):
         view(page, name)
-        assert "示例机构" not in page.locator("#app").inner_text()
-        assert not [t for t in page.locator(".r-title").all_inner_texts() if re.search(r"(^|：|· )\d{2}\s", t)]
+        assert not [t for t in page.locator(".r-title").all_inner_texts() if re.search(r"(^|：|· )\d{2}\s", t) and "12 号门锁卡住" not in t]
 
     # 家属端：金额千分位；当日无计划照护时不显示 0 / 0
     view(page, "长者 · 家属")
