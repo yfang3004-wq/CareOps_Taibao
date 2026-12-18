@@ -489,7 +489,13 @@ def create_app(settings=None):
     from .director_overview import install_director_and_demo_auth
     install_director_and_demo_auth(app,db,get_ws,touch,settings)
 
+    from .line import install as install_line
+    install_line(app,db,get_ws,touch)
+
     app.mount("/assets",StaticFiles(directory=ROOT/"web"),name="assets")
+    # 默认首页为极简联动工作线；原 8 大专业模块完整保留在 /legacy。
     @app.get("/")
-    def index():return FileResponse(ROOT/"web/index.html")
+    def index():return FileResponse(ROOT/"web/line.html")
+    @app.get("/legacy")
+    def legacy():return FileResponse(ROOT/"web/index.html")
     return app

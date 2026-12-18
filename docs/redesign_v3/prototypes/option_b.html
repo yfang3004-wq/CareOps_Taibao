@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>栖云颐养 工作线看板 · 方案 B · 温暖现代康养（原型）</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font:var(--fs)/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+ol,ul{list-style:none}
+i{font-style:normal}
+.num,time,.r-time,dd,.clock b{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.top{display:flex;align-items:center;gap:32px;height:56px;padding:0 var(--gut);border-bottom:1px solid var(--line)}
+.brand{font-weight:600;white-space:nowrap}.brand span{margin-left:8px;color:var(--mute);font-weight:400}
+.roles{display:flex;gap:24px;height:100%}
+.roles button{height:100%;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.roles .on{color:var(--ink);border-color:var(--ink)}
+.top-r{margin-left:auto;display:flex;gap:24px;align-items:center;color:var(--mute);white-space:nowrap}
+.clock b{color:var(--ink);font-weight:500}
+main{padding:0 var(--gut) 120px}
+.page{max-width:var(--col);margin:var(--page-m)}
+.tabs{display:flex;gap:20px;flex-wrap:wrap;padding:20px 0 0;color:var(--mute);font-size:.875em}
+.tabs .on{color:var(--ink);text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1px}
+.ph{padding:40px 0 28px}
+.ph h1{font:var(--h1);letter-spacing:var(--h1-ls)}
+.ph h1 .num{color:var(--accent);margin-left:.25em}
+.ph p{margin-top:10px;color:var(--mute);max-width:42em}
+h2{font-size:.8125em;font-weight:500;color:var(--mute);padding:36px 0 10px}
+.rows{border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:24px;border-bottom:1px solid var(--line)}
+.r-main{display:grid;grid-template-columns:var(--tcol) minmax(0,1fr) auto;column-gap:24px;align-items:center;padding:var(--row-p) 0;cursor:pointer;min-width:0}
+.mgr .r-main{grid-template-columns:var(--tcol) minmax(12em,1fr) 9.5em 11.5em}
+.r-time{color:var(--mute)}
+.r-title{font-weight:500;min-width:0}
+.r-title small{display:block;font-size:.875em;font-weight:400;color:var(--mute);margin-top:2px}
+.r-note,.r-who{font-size:.875em;color:var(--mute);white-space:nowrap}
+.r-note.alert{color:var(--accent)}
+.r-act{display:flex;gap:8px;justify-content:flex-end;min-width:var(--acol)}
+.quiet .r-act{display:none}.quiet .row{grid-template-columns:1fr}
+.quiet .r-title{font-weight:400}
+.b{height:36px;padding:0 14px;border:1px solid var(--line-2);border-radius:var(--rad);white-space:nowrap;background:var(--bg)}
+.b:hover{border-color:var(--ink)}
+.b.pri{border-color:var(--ink);font-weight:500}
+.rows:not(.quiet)>.row:first-child .b.pri,.demo .b.pri,.phone .b.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.b.txt{border:0;padding:0;height:auto;color:var(--mute);background:none}.b.txt:hover{color:var(--ink)}
+.said{font-size:.875em;color:var(--mute)}
+.tl{grid-column:1/-1;padding:4px 0 20px var(--tl-in);font-size:.875em}
+.tl li{display:grid;grid-template-columns:7.5em 9em 1fr;column-gap:16px;padding:5px 0;color:var(--mute)}
+.tl b{font-weight:500;color:var(--ink)}
+.hint{padding:14px 0 0}
+.calm{padding:56px 0;color:var(--mute);font-size:1.125em;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.done{margin-top:36px;color:var(--mute);font-size:.875em}
+.done summary{cursor:pointer;padding:6px 0}.done .rows{margin-top:8px;font-size:1.143em}
+.quick{margin-top:28px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.875em;color:var(--mute)}
+.facts{display:flex;gap:56px;margin-top:56px;padding-top:20px;border-top:1px solid var(--line)}
+.facts dt{font-size:.8125em;color:var(--mute)}.facts dd{font-size:1.5em;font-weight:500;margin-top:2px}
+.demo{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:28px;height:56px;padding:0 var(--gut);background:var(--bg);border-top:1px solid var(--line);font-size:.875em;color:var(--mute)}
+.d-steps{display:flex;gap:20px;min-width:0;overflow:hidden;white-space:nowrap}
+.d-steps li.past{text-decoration:line-through;text-decoration-color:var(--line-2)}
+.d-steps li.cur{color:var(--ink);font-weight:500}
+.d-r{margin-left:auto;display:flex;gap:20px;align-items:center;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:var(--rad);font-size:.875em}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100vw);background:var(--bg);border-left:1px solid var(--line);padding:24px 32px;overflow:auto;z-index:5}
+.drawer header{display:flex;justify-content:space-between;align-items:baseline}.drawer h2{padding:0;font-size:1.125em;color:var(--ink)}
+.drawer p{color:var(--mute);font-size:.875em;margin:12px 0 20px}
+.drawer dl div{padding:14px 0;border-top:1px solid var(--line)}.drawer dt{font-weight:500}.drawer dd{color:var(--mute);font-size:.875em;margin-top:2px}
+/* 长者 / 家属 */
+.duo{display:flex;gap:96px;justify-content:center;padding-top:48px}
+.phone{width:100%;max-width:390px}
+.phone header{padding-bottom:20px}
+.cap{font-size:13px;line-height:1;color:var(--mute);padding-bottom:20px}
+.phone section{padding:24px 0;border-top:1px solid var(--line)}
+.phone h2{padding:0 0 8px}
+.sub{color:var(--mute)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);margin:16px 0 10px;font-size:.8em;color:var(--mute)}
+.steps li{white-space:nowrap;padding-top:10px;border-top:3px solid var(--line)}
+.steps li.past{border-color:var(--good);color:var(--mute)}
+.steps li.cur{border-color:var(--ink);color:var(--ink);font-weight:600}
+.elder{font-size:22px;line-height:1.5}
+.elder h1{font:var(--h1);font-size:34px}
+.elder header p{color:var(--mute)}
+.elder h2{font-size:18px}
+.elder .big{font-size:26px;font-weight:600;line-height:1.35}
+.elder .sub{margin-top:6px;font-size:19px}
+.elder .b{display:block;width:100%;height:64px;margin-top:16px;font-size:24px;font-weight:600;border-color:var(--ink);border-width:2px}
+.elder .choices .b{text-align:left;padding:0 20px}
+.elder .ok{margin-top:12px;font-weight:600;color:var(--good)}
+.family{font-size:16px}
+.family h1{font:var(--h1);font-size:28px}
+.family header p{color:var(--mute);margin-top:4px}
+.feed li{display:grid;grid-template-columns:3.6em 1fr;column-gap:12px;padding:6px 0}
+.feed time{color:var(--mute)}
+.family .sub{font-size:14px;margin-top:8px}
+.bill{display:grid;grid-template-columns:repeat(3,1fr);margin-top:4px}
+.bill dt{font-size:13px;color:var(--mute)}.bill dd{font-size:20px;font-weight:500}
+@media(max-width:899px){
+  .top{height:auto;flex-wrap:wrap;gap:0 20px;padding-top:12px}
+  .brand{width:100%}.brand span{display:none}
+  .roles{height:44px;gap:16px}.top-r .clock{display:none}.top-r{gap:0}
+  .sub-tabs{padding:14px var(--gut) 0}
+  .duo{padding-top:24px}
+  .ph{padding:24px 0 20px}.ph h1{font-size:28px}
+  .row{grid-template-columns:1fr;padding-bottom:14px}
+  .r-main,.mgr .r-main{grid-template-columns:3.2em 1fr;row-gap:2px;padding-bottom:10px}
+  .r-note,.r-who{grid-column:2;white-space:normal}
+  .r-act{justify-content:flex-start;padding-left:calc(3.2em + 24px);min-width:0}
+  .b{height:44px}
+  .tl{padding-left:0}.tl li{grid-template-columns:4em 1fr;row-gap:0}.tl span{grid-column:2}
+  .facts{gap:24px;flex-wrap:wrap}
+  .bill dd{font-size:17px}
+  .demo{gap:12px}.d-steps,.demo .txt{display:none}.d-r{margin-left:auto}
+  main{padding-bottom:96px}
+}
+body.bare .demo{display:none}
+body.bare main{padding-bottom:64px}
+@media(max-width:899px){body.bare.end-user .top,body.bare.end-user .sub-tabs{display:none}}
+:root{--bg:#f5f0e6;--ink:#2a2521;--mute:#7b7166;--line:#ddd4c3;--line-2:#c4b9a5;--accent:#b23f27;--good:#3d6a56;
+ --sans:"PingFang SC","Noto Sans CJK SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+ --serif:"Songti SC","Noto Serif CJK SC","Source Han Serif SC",serif;
+ --fs:16px;--h1:600 40px/1.25 var(--serif);--h1-ls:.02em;--gut:64px;--col:960px;--page-m:0 auto;--tcol:72px;--acol:232px;--row-p:22px;--rad:999px;--tl-in:0px}
+.brand{font-family:var(--serif);font-size:18px;letter-spacing:.08em}
+.top{height:64px;border-bottom:0}
+.roles button{border-bottom-width:1px}
+.roles .on{border-color:var(--accent)}
+.tabs{padding-top:36px}
+.ph{padding:28px 0 36px;text-align:left;border-bottom:1px solid var(--ink)}
+.rows{border-top:0}
+.r-time{font-family:var(--serif);font-size:1.125em;color:var(--ink)}
+.r-title{font-family:var(--serif);font-size:1.125em;font-weight:600;letter-spacing:.02em}
+.r-title small{font-family:var(--sans);letter-spacing:0;margin-top:4px}
+h2{font-family:var(--serif);font-size:1em;color:var(--ink);font-weight:600;letter-spacing:.06em;padding-top:44px}
+.b{height:40px;padding:0 18px}
+.tl{margin:0 0 24px var(--tcol);padding:4px 0 4px 24px;border-left:1px solid var(--line-2)}
+.tl li{position:relative;grid-template-columns:7em 9em 1fr}
+.tl li::before{content:"";position:absolute;left:-28px;top:13px;width:7px;height:7px;border-radius:50%;background:var(--bg);border:1px solid var(--mute)}
+.tl li:last-child::before{background:var(--accent);border-color:var(--accent)}
+.quiet .r-note{color:var(--good)}.quiet .r-note.alert{color:var(--accent)}
+.calm{font-family:var(--serif);text-align:center;border:0;padding:88px 0}
+.facts{justify-content:space-between;border-top-color:var(--ink)}
+.facts dd{font-family:var(--serif);font-size:1.75em}
+.demo{height:60px}
+.phone h1,.elder .big{font-family:var(--serif);letter-spacing:.02em}
+.phone h2{font-family:var(--sans);font-weight:500;color:var(--mute);letter-spacing:0}
+.elder .b{border-radius:14px}
+.bill dd{font-family:var(--serif)}
+.drawer{background:#faf6ee}
+@media(max-width:899px){.top{height:auto}.tabs{padding-top:20px}.tl{margin-left:0}}
+@media(max-width:899px){:root{--gut:20px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* 原型用内存状态模拟联动；正式版每个动作对应的后端 API 见 01_workflow_and_cut_list.md */
+const BASE = 14 * 60 + 10;
+const STAFF = {
+  care:  { name: '张晓梅', post: '护理员 · 白班', area: '2栋3F / 3栋4F' },
+  night: { name: '林护士长', post: '护士站 · 晚班', area: '全院' },
+  fix:   { name: '李建国', post: '维修', area: '全院' },
+  desk:  { name: '王管家', post: '前台 · 管家', area: '1栋 / 5栋' },
+};
+const STAGE = { todo: '待办', doing: '处理中', handed: '已交班，待接收', verify: '待验收', done: '已完成' };
+function seed() {
+  return {
+    off: 0, role: 'frontline', staff: 'care', who: 'elder', step: 0, open: null, sheet: null, drawer: false, joined: false, toast: '',
+    items: [
+      { id: 'c1', lane: 'care', slot: '13:30', title: '午后温水擦浴与皮肤观察', person: '陈伯钧', place: '2栋3F-301A', stage: 'todo', family: 'R005',
+        log: [['06:30', '系统', '按已确认照护计划生成今日任务']] },
+      { id: 'c2', lane: 'care', slot: '16:30', title: '黄昏安抚与防走失巡视', person: '周文渊', place: '3栋4F-401A', stage: 'todo',
+        log: [['06:30', '系统', '按已确认照护计划生成今日任务']] },
+      { id: 'c3', lane: 'care', slot: '20:00', title: '晚间足部泡洗与夜灯巡查', person: '陈伯钧', place: '2栋3F-301A', stage: 'todo', family: 'R005',
+        log: [['06:30', '系统', '按已确认照护计划生成今日任务']] },
+      { id: 'c4', lane: 'care', slot: '08:00', title: '晨间血压脉搏与助行器检查', person: '陈伯钧', place: '2栋3F-301A', stage: 'done', doneAt: '08:20', family: 'R005',
+        log: [['08:20', '张晓梅', '完成，实际执行 08:20']] },
+      { id: 'c5', lane: 'care', slot: '08:15', title: '晨间唤醒与早餐陪护', person: '周文渊', place: '3栋4F-401A', stage: 'done', doneAt: '08:40',
+        log: [['08:40', '张晓梅', '完成，实际执行 08:40']] },
+      { id: 'f1', lane: 'fix', slot: '', title: '夜间门禁电磁锁复检', person: '', place: '3栋4F 认知症单元', stage: 'doing', due: '12-20 18:00',
+        log: [['09:05', '林护士长', '报修'], ['09:20', '李建国', '接单']] },
+      { id: 'f2', lane: 'fix', slot: '', title: '走廊防滑扶手紧固', person: '', place: '2栋3F 颐养走廊', stage: 'verify', since: BASE - 150, sla: 120, waitOn: '主管验收',
+        log: [['10:10', '张晓梅', '报修'], ['10:30', '李建国', '接单'], ['11:40', '李建国', '修好，提交验收（本人不可自验）']] },
+      { id: 'd1', lane: 'desk', slot: '12-19', title: '家属探视预约', person: '陈伯钧', place: '探视人 陈敏', stage: 'todo',
+        log: [['11:52', '陈敏（家属端）', '预约 12-19 到访']] },
+      { id: 'r1', lane: 'risk', title: '床位预留将到期', place: '2栋3F-308A · 准长者 梁怀瑾', stage: 'risk', waitOn: '销售 王顾问', left: '剩 26 小时', tag: '床位',
+        log: [['12-16 19:00', '王顾问', '锁定 308A，等待家属签约材料'], ['今天 14:09', '系统', '距自动释放不足 48 小时']] },
+      { id: 'r2', lane: 'risk', title: '护理转医务，待巡诊', place: '周文渊 · 夜间走廊反复踱步', stage: 'risk', waitOn: '医务室', left: '今天 18:00 前', tag: '安全',
+        log: [['07:10', '张晓梅', '登记异常：凌晨 02:30–04:10 反复踱步，早餐进食减少约三分之一'], ['08:05', '林护士长', '研判后转医务室'], ['08:05', '系统', '医务处置前，此异常保持挂起']] },
+      { id: 'r3', lane: 'risk', title: '家属申报款项待核对', place: '陈伯钧 · ¥1,800.00', stage: 'risk', waitOn: '财务核对', left: '已等 1 天', tag: '款项',
+        log: [['12-16 20:14', '陈敏（家属端）', '口头申报已转账补缴餐费'], ['12-16 20:14', '系统', '未核对前不计入实收，家属端不显示为已付']] },
+    ],
+  };
+}
+let S = seed();
+const now = () => BASE + S.off;
+const hm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const item = id => S.items.find(x => x.id === id);
+const log = (it, who, text) => it.log.push([hm(now()), who, text]);
+const overdue = it => it.since != null && it.sla != null ? now() - it.since - it.sla : -1;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const ACT = {
+  role(v) { S.role = v; S.open = null; S.sheet = null; },
+  staff(v) { S.staff = v; },
+  who(v) { S.who = v; },
+  drawer() { S.drawer = !S.drawer; },
+  open(id) { S.open = S.open === id ? null : id; },
+  sheet(v) { S.sheet = S.sheet === v ? null : v; },
+  report(what, by) {
+    const elder = by !== 'staff';
+    const it = { id: 'n' + (S.items.length + 1), lane: 'fix', slot: '', title: what, person: elder ? '林素华' : '', place: elder ? '1栋2F-201A' : '2栋3F 公共区', stage: 'todo',
+      since: now(), sla: 30, waitOn: '维修 李建国', mine: elder, log: [] };
+    log(it, elder ? '林素华（长者端）' : STAFF[S.staff].name, '报修：' + what);
+    log(it, '系统', elder ? '已建管家诉求并直接派给维修，前台无需转录' : '已派给维修');
+    S.items.push(it); S.sheet = null; S.toast = elder ? '已经告诉师傅了' : '已派给维修';
+    return it;
+  },
+  accept(id) { const it = item(id); it.stage = 'doing'; it.since = null; it.urged = false; log(it, STAFF.fix.name, '接单'); },
+  finish(id) {
+    const it = item(id);
+    if (it.lane === 'fix') { it.stage = 'verify'; it.since = now(); it.sla = 120; it.waitOn = '主管验收'; it.urged = false; log(it, STAFF.fix.name, '修好，提交验收（本人不可自验）'); }
+    else { it.stage = 'done'; it.doneAt = hm(now()); it.since = null; log(it, STAFF[S.staff].name, '完成，实际执行 ' + it.doneAt); }
+  },
+  decline(id) {
+    const it = item(id); it.stage = 'handed'; it.since = now(); it.sla = 30; 
+    const me = S.staff === 'night' ? 'night' : 'care'; it.to = me === 'night' ? 'care' : 'night';
+    it.toName = it.to === 'night' ? '晚班' : '白班'; it.waitOn = it.toName + ' ' + STAFF[it.to].name;
+    it.deferred = it.to === 'night' ? '老人暂不愿意，改到 16:30 水疗后' : '老人暂不愿意，留给白班再试';
+    log(it, STAFF[me].name, '未完成：老人暂不愿意（不算漏做）');
+    log(it, '系统', '已生成交班给' + it.waitOn + '，待对方点接收');
+  },
+  receive(id) {
+    const it = item(id), late = it.to !== 'night' || hm(now()) > '16:30';
+    it.stage = 'todo'; it.lane = it.to === 'night' ? 'nightcare' : 'care'; it.slot = late ? hm(now()) : '16:30'; it.since = null; it.urged = false;
+    log(it, STAFF[it.to].name, late ? '接收交班，现在执行' : '接收交班，改到 16:30 后执行');
+  },
+  verify(id) { const it = item(id); it.stage = 'done'; it.doneAt = hm(now()); it.since = null; log(it, '周院长', '验收通过，工单关闭'); },
+  urge(id) { const it = item(id); it.urged = true; log(it, '周院长', '催办 → ' + it.waitOn); S.toast = '已催办 ' + it.waitOn; },
+  batch() { S.items.filter(x => x.lane === 'care' && x.stage === 'todo' && x.slot <= hm(now())).forEach(x => ACT.finish(x.id)); },
+  join() { S.joined = true; S.toast = '已报名，到时管家会来提醒'; },
+  tick() { S.off += 30; },
+  reset() { const keep = { role: S.role, staff: S.staff, who: S.who }; S = Object.assign(seed(), keep); },
+  next() { const st = DEMO[S.step]; if (!st) return; st.run(); S.step++; },
+};
+const DEMO = [
+  { label: '长者林素华报修夜灯', run() { ACT.report('玄关夜灯闪烁'); S.role = 'frontline'; S.staff = 'fix'; } },
+  { label: '维修李建国接单', run() { ACT.accept(mineFix().id); } },
+  { label: '修好并提交验收', run() { ACT.finish(mineFix().id); S.role = 'manager'; S.open = mineFix().id; } },
+  { label: '院长验收通过', run() { ACT.verify(mineFix().id); S.role = 'family'; S.who = 'elder'; S.open = null; } },
+  { label: '家属端看到结果', run() { S.who = 'family'; } },
+];
+const mineFix = () => S.items.filter(x => x.mine).pop();
+const CHOICES = () => `<p class="sub">哪里坏了？点一下就行</p><div class="choices">${['灯不亮或闪烁', '水龙头或马桶', '别的问题'].map(w => btn('report', w === '灯不亮或闪烁' ? '玄关夜灯闪烁' : w, w)).join('')}</div>`;
+
+/* ---------- 视图 ---------- */
+const btn = (act, arg, label, cls = '') => `<button class="b ${cls}" data-act="${act}" data-arg="${arg ?? ''}">${label}</button>`;
+function timeline(it) {
+  return `<ol class="tl">${it.log.map(l => `<li><time>${esc(l[0])}</time><b>${esc(l[1])}</b><span>${esc(l[2])}</span></li>`).join('')}</ol>`;
+}
+function row(it, actions, note) {
+  const od = overdue(it);
+  return `<li class="row${it.urged ? ' urged' : ''}${S.open === it.id ? ' open' : ''}">
+    <div class="r-main" data-act="open" data-arg="${it.id}" role="button" tabindex="0" aria-expanded="${S.open === it.id}">
+      <span class="r-time">${esc(it.slot || '—')}</span>
+      <span class="r-title">${esc(it.title)}<small>${esc([it.person, it.place].filter(Boolean).join(' · '))}</small></span>
+      <span class="r-note${od > 0 || it.urged ? ' alert' : ''}">${note ?? ''}${it.urged ? '院长已催办' : ''}</span>
+    </div>
+    <div class="r-act">${actions || ''}</div>
+    ${S.open === it.id ? timeline(it) : ''}
+  </li>`;
+}
+function viewFrontline() {
+  const me = STAFF[S.staff];
+  const lane = { care: ['care'], night: ['nightcare'], fix: ['fix'], desk: ['desk'] }[S.staff];
+  const mine = S.items.filter(x => lane.includes(x.lane));
+  const todo = mine.filter(x => ['todo', 'doing'].includes(x.stage)).sort((a, b) => (b.urged | 0) - (a.urged | 0));
+  const inbox = S.items.filter(x => x.stage === 'handed' && x.to === S.staff);
+  const waiting = ['care', 'night'].includes(S.staff) ? S.items.filter(x => x.stage === 'handed' && x.to !== S.staff) : mine.filter(x => x.stage === 'verify');
+  const done = S.items.filter(x => x.stage === 'done' && (lane.includes(x.lane) || (S.staff === 'care' && x.lane === 'care')));
+  const acts = it => {
+    if (it.lane === 'fix') return it.stage === 'todo' ? btn('accept', it.id, '接单', 'pri') : btn('finish', it.id, '修好了，送验收', 'pri');
+    if (it.lane === 'desk') return btn('finish', it.id, '确认接待', 'pri');
+    return btn('finish', it.id, '完成', 'pri') + btn('decline', it.id, '老人暂不愿意');
+  };
+  const note = it => it.stage === 'doing' ? (it.due ? '处理中 · 期限 ' + it.due : '处理中') : (it.lane === 'care' && it.slot <= hm(now()) ? '到点了' : '');
+  const due = todo.filter(x => x.lane === 'care' && x.slot <= hm(now())).length;
+  return `<section class="page">
+    <div class="tabs">${Object.entries(STAFF).map(([k, v]) => `<button data-act="staff" data-arg="${k}" class="${S.staff === k ? 'on' : ''}">${v.post.split(' · ')[0]} ${v.name}</button>`).join('')}</div>
+    <header class="ph"><h1>现在要办 <i class="num">${todo.length + inbox.length}</i></h1>
+      <p>${me.name} · ${me.post} · ${me.area}</p></header>
+    ${inbox.length ? `<h2>交给你的</h2><ul class="rows">${inbox.map(it => row(it, btn('receive', it.id, '接收', 'pri'), esc(it.deferred))).join('')}</ul>` : ''}
+    ${todo.length ? `<ul class="rows">${todo.map(it => row(it, acts(it), note(it))).join('')}</ul>` : (inbox.length ? '' : `<p class="calm">现在没有要办的事。</p>`)}
+    ${S.staff === 'care' && due > 1 ? `<p class="hint">${btn('batch', '', `到点的 ${due} 件都按计划完成`)}</p>` : ''}
+    ${waiting.length ? `<h2>已交出，等对方</h2><ul class="rows quiet">${waiting.map(it => row(it, '', overdue(it) > 0 ? `${esc(it.waitOn)} · 已超 ${overdue(it)} 分钟` : esc('等 ' + it.waitOn))).join('')}</ul>` : ''}
+    <details class="done"><summary>今天已完成 <i class="num">${done.length}</i> 件</summary><ul class="rows quiet">${done.map(it => row(it, '', '完成于 ' + it.doneAt)).join('')}</ul></details>
+    <div class="quick">${S.sheet === 'staff'
+      ? `<span>报什么？</span>${['走廊灯不亮', '地面湿滑', '呼叫器故障'].map(w => btn('report', w + '|staff', w)).join('')}${btn('sheet', 'staff', '取消', 'txt')}`
+      : btn('sheet', 'staff', '＋ 报修', 'txt')}</div>
+  </section>`;
+}
+function viewManager() {
+  const stuck = S.items.filter(x => overdue(x) > 0 || x.stage === 'risk' || x.stage === 'verify');
+  stuck.sort((a, b) => (a.stage === 'risk') - (b.stage === 'risk') || overdue(b) - overdue(a));
+  const flowing = S.items.filter(x => !stuck.includes(x) && x.stage !== 'done').length;
+  const care = S.items.filter(x => /care/.test(x.lane)), cd = care.filter(x => x.stage === 'done').length;
+  const m = it => {
+    const od = overdue(it);
+    const state = it.stage === 'risk' ? it.left : it.stage === 'verify' ? (od > 0 ? `待验收 · 已超 ${od} 分钟` : '待验收') : `${STAGE[it.stage]} · 已超 ${od} 分钟`;
+    const act = it.stage === 'verify' ? btn('verify', it.id, '验收通过', 'pri') : (it.urged ? `<span class="said">已催办</span>` : btn('urge', it.id, '催办', 'pri'));
+    return `<li class="row${S.open === it.id ? ' open' : ''}">
+      <div class="r-main" data-act="open" data-arg="${it.id}" role="button" tabindex="0" aria-expanded="${S.open === it.id}">
+        <span class="r-time">${it.tag || (it.lane === 'fix' ? '维修' : '交班')}</span>
+        <span class="r-title">${esc(it.title)}<small>${esc([it.person, it.place].filter(Boolean).join(' · '))}</small></span>
+        <span class="r-who">${esc(it.stage === 'verify' ? '等你' : '卡在 ' + it.waitOn)}</span>
+        <span class="r-note alert">${esc(state)}</span>
+      </div>
+      <div class="r-act">${act}</div>
+      ${S.open === it.id ? timeline(it) : ''}
+    </li>`;
+  };
+  return `<section class="page">
+    <header class="ph"><h1>需要你过问 <i class="num">${stuck.length}</i></h1>
+      <p>只显示卡住、超时、涉及安全或床位的事项。其余 <i class="num">${flowing}</i> 件正常流转，不在此打扰。点任一行看完整时间线。</p></header>
+    ${stuck.length ? `<ul class="rows mgr">${stuck.map(m).join('')}</ul>` : `<p class="calm">此刻没有卡住的事项。</p>`}
+    <dl class="facts">
+      <div><dt>在住 / 床位</dt><dd>12 / 16</dd></div>
+      <div><dt>外院保床</dt><dd>1</dd></div>
+      <div><dt>今日照护</dt><dd>${cd} / ${care.length}</dd></div>
+      <div><dt>维修在办</dt><dd>${S.items.filter(x => x.lane === 'fix' && x.stage !== 'done').length}</dd></div>
+    </dl>
+  </section>`;
+}
+const cap = t => matchMedia('(min-width: 900px)').matches ? `<p class="cap">${t}</p>` : '';
+const STEP4 = ['已收到', '师傅在修', '等检查', '修好了'];
+function steps(it) {
+  const i = { todo: 0, doing: 1, verify: 2, done: 3 }[it.stage];
+  return `<ol class="steps">${STEP4.map((s, k) => `<li class="${k < i ? 'past' : k === i ? 'cur' : ''}">${s}</li>`).join('')}</ol>`;
+}
+function viewElder() {
+  const rep = mineFix();
+  return `<article class="phone elder">${cap("长者端 · 手机")}
+    <header><h1>林素华，下午好</h1><p>1栋2F-201A</p></header>
+    <section><h2>今天午餐</h2><p class="big">清蒸鲈鱼柳、萝卜炖牛腩、荠菜豆腐羹</p><p class="sub">已出锅，12:00 起在康养餐厅</p></section>
+    <section><h2>明天活动</h2><p class="big">昆曲《牡丹亭》赏析</p><p class="sub">明天 14:30 · 茶社戏台</p>
+      ${S.joined ? `<p class="ok">已报名</p>` : btn('join', '', '我要参加')}</section>
+    <section><h2>房间报修</h2>
+      ${rep ? `<p class="big">${esc(rep.title)}</p>${steps(rep)}<p class="sub">${rep.stage === 'done' ? '已经修好，' + rep.doneAt + ' 检查通过' : '师傅知道了，不用再打电话'}</p>`
+          + (rep.stage === 'done' ? (S.sheet === 'elder' ? CHOICES() : btn('sheet', 'elder', '还有别的坏了')) : '')
+        : S.sheet === 'elder' ? CHOICES()
+        : btn('sheet', 'elder', '房间有东西坏了', 'pri')}
+    </section>
+  </article>`;
+}
+function viewFamily() {
+  const dad = S.items.filter(x => x.family === 'R005');
+  const done = dad.filter(x => x.stage === 'done'), deferred = dad.filter(x => x.deferred && x.stage !== 'done');
+  const rep = mineFix();
+  return `<article class="phone family">${cap("家属端 · 手机")}
+    <header><h1>陈敏，您好</h1><p>以下都是院内已核对过的内容</p></header>
+    <section><h2>父亲 陈伯钧 · 今天</h2>
+      <ul class="feed">${done.map(x => `<li><time>${x.doneAt}</time><span>${esc(x.title)}，已完成</span></li>`).join('')}
+      ${deferred.map(x => `<li><time>${x.slot}</time><span>${esc(x.title)}：父亲想晚一点，已按他的意愿改到稍后，${x.stage === 'handed' ? '已交给' + x.toName : x.toName + '已接手'}</span></li>`).join('')}</ul>
+      <p class="sub">今日计划 ${dad.length} 项，已完成 ${done.length} 项</p></section>
+    <section><h2>母亲 林素华</h2>
+      ${rep ? `<p>${rep.log[0][0]} 报修“${esc(rep.title)}”</p>${steps(rep)}` : `<p>今天没有需要您知道的新情况。</p>`}
+      <ul class="feed"><li><time>12-16</time><span>云锦团扇手作沙龙，与父亲同桌完成，已签到 · 现场照片 1 张</span></li></ul></section>
+    <section><h2>12 月费用</h2>
+      <dl class="bill"><div><dt>应付</dt><dd>11,600.00</dd></div><div><dt>已核对到账</dt><dd>9,800.00</dd></div><div><dt>待付</dt><dd>1,800.00</dd></div></dl>
+      <p class="sub">您申报的 1 笔 1,800.00 元正在核对，核对后才计入已到账。</p></section>
+  </article>`;
+}
+const FOLDED = [
+  ['照护', '护理计划编制、医嘱排期、入院评估、健康提醒维护'],
+  ['销售', '咨询线索、来访与跟进、意向分级、入住准备清单、房床目录维护'],
+  ['费用', '应收出账、预交款抵扣、押金台账'],
+  ['活动', '活动策划、日历、签到、档案与照片归档'],
+  ['后勤', '周食谱版本、采购、供餐批次、保洁排班'],
+  ['康复 · 医务', '康复计划与复评、医务处置与随访'],
+  ['管理', '账号与权限、Excel 导入导出、审计日志、流程模板、草稿箱'],
+];
+function render() {
+  const wide = matchMedia('(min-width: 900px)').matches;
+  const view = S.role === 'frontline' ? viewFrontline() : S.role === 'manager' ? viewManager()
+    : `<section class="duo">${wide || S.who === 'elder' ? viewElder() : ''}${wide || S.who === 'family' ? viewFamily() : ''}</section>`;
+  const st = DEMO[S.step];
+  document.body.classList.toggle('end-user', S.role === 'family');
+  document.getElementById('app').innerHTML = `
+  <header class="top">
+    <div class="brand">栖云颐养<span>工作线</span></div>
+    <nav class="roles">${[['frontline', '一线'], ['manager', '管理者'], ['family', '长者 · 家属']].map(([k, l]) => `<button data-act="role" data-arg="${k}" class="${S.role === k ? 'on' : ''}">${l}</button>`).join('')}</nav>
+    <div class="top-r"><span class="clock">12月17日 周四 <b class="num">${hm(now())}</b></span>${btn('drawer', '', '全部模块', 'txt')}</div>
+  </header>
+  ${S.role === 'family' && !wide ? `<div class="tabs sub-tabs">${[['elder', '长者端'], ['family', '家属端']].map(([k, l]) => `<button data-act="who" data-arg="${k}" class="${S.who === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
+  <main>${view}</main>
+  <footer class="demo">
+    <span class="d-l">联动演示 <i class="num">${Math.min(S.step, DEMO.length)} / ${DEMO.length}</i></span>
+    <ol class="d-steps">${DEMO.map((d, i) => `<li class="${i < S.step ? 'past' : i === S.step ? 'cur' : ''}">${d.label}</li>`).join('')}</ol>
+    <span class="d-r">${st ? btn('next', '', '下一步：' + st.label, 'pri') : `<span class="said">一条线走完，全程无人重复录入</span>`}${btn('tick', '', '快进 30 分钟', 'txt')}${btn('reset', '', '重置', 'txt')}</span>
+  </footer>
+  ${S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : ''}
+  ${S.drawer ? `<aside class="drawer"><header><h2>全部模块</h2>${btn('drawer', '', '关闭', 'txt')}</header>
+    <p>低频但合规需要的台账收在这里，不出现在主看板。正式版此处进入旧版完整模块。</p>
+    <dl>${FOLDED.map(f => `<div><dt>${f[0]}</dt><dd>${f[1]}</dd></div>`).join('')}</dl></aside>` : ''}`;
+  S.toast = '';
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  if (el.classList.contains('r-main') && e.target.closest('button')) return;
+  const [a, b] = (el.dataset.arg || '').split('|');
+  ACT[el.dataset.act](a, b); render();
+});
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.r-main[data-act]')) {
+    e.preventDefault(); const id = e.target.dataset.arg; ACT.open(id); render();
+    document.querySelector(`.r-main[data-arg="${id}"]`)?.focus();
+  }
+});
+addEventListener('resize', render);
+(function boot() {
+  const q = new URLSearchParams(location.search);
+  for (let i = 0; i < +(q.get('step') || 0); i++) ACT.next();
+  if (q.get('ff')) S.off += +q.get('ff');
+  for (const k of ['role', 'staff', 'who', 'open']) if (q.get(k)) S[k] = q.get(k);
+  if (q.get('do')) q.get('do').split(',').forEach(c => { const [a, b] = c.split(':'); ACT[a](b); });
+  if (q.get('bare')) document.body.classList.add('bare');
+  S.toast = ''; render();
+})();
+</script>
+</body>
+</html>

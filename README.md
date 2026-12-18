@@ -10,6 +10,20 @@
 ./app/.venv/bin/python app/scripts/start_taibao_demo.py --port 8765
 ```
 
+### 新版首页与旧版入口
+
+- `/`：极简联动工作线（一线 / 管理者 / 长者·家属三个视角，演示环境可快速切换身份）。样式只有 `app/web/line.css` 一个文件，所有读写都走真实后端接口。
+- `/legacy`：原 8 大专业模块完整保留，也可从新版右上角「全部模块」进入。
+- 新增接口：`POST /api/line/urge`（催办，只写时间线与审计并递增 revision，不改任何流程状态）、`GET /api/line/urges`、`GET /api/line/family-repairs`（家属端脱敏报修进度）。
+
+端到端测试（真实启动演示服务，用 Chromium 点完两条联动链路）：
+
+```bash
+cd app
+pip install pytest playwright && playwright install chromium
+python -m pytest tests_e2e -q
+```
+
 - 首次运行会在 `runtime-taibao/` 自动初始化 **栖云颐养·金陵国际康养社区（演示环境）** 四业态合成数据库（`Asia/Shanghai` 时区），包含康养活力公寓、颐养协助生活区、静心认知症专属照护单元、乐养旅居体验房的完整房床、夫妻分住不分区、仙林三甲绿通外院保留床位、临期预留锁床、双时间护理打卡、九要素显式交接班及实拍活动附件。
 - 初始随机账户保存在 `runtime-taibao/INITIAL_CREDENTIALS_DEMO-01.txt`；本地合成演示模式下支持顶部演示角色快速切换与第 8 模块（活力长者适老微端 / 家属安心透明端）内外实时联动核验。
 - 数据备份可双击 `备份数据与照片.command`。
